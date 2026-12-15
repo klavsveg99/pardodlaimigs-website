@@ -2047,7 +2047,7 @@ function stopHeroSnow() {
   }
 }
 
-/** Very faint falling snow, only behind the homepage hero. */
+/** Soft falling snow with drifting dots and delicate snowflakes, only behind the homepage hero. */
 function setupHeroSnow() {
   stopHeroSnow();
   const canvas = document.querySelector('#hero-snow');
@@ -2064,6 +2064,50 @@ function setupHeroSnow() {
   let visible = true;
   let last = 0;
 
+  function makeDotSprite() {
+    const dot = document.createElement('canvas');
+    dot.width = 64;
+    dot.height = 64;
+    const c = dot.getContext('2d');
+    const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.22, 'rgba(255, 255, 255, 0.95)');
+    gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.4)');
+    gradient.addColorStop(0.78, 'rgba(255, 255, 255, 0.1)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, 64, 64);
+    return dot;
+  }
+
+  function makeFlakeSprite() {
+    const flake = document.createElement('canvas');
+    flake.width = 64;
+    flake.height = 64;
+    const c = flake.getContext('2d');
+    c.translate(32, 32);
+    c.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    c.lineCap = 'round';
+    c.lineWidth = 2.1;
+    c.shadowColor = 'rgba(255, 255, 255, 0.75)';
+    c.shadowBlur = 4;
+    for (let i = 0; i < 6; i++) {
+      c.rotate(Math.PI / 3);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, -25);
+      c.moveTo(0, -15);
+      c.lineTo(-6, -21);
+      c.moveTo(0, -15);
+      c.lineTo(6, -21);
+      c.stroke();
+    }
+    return flake;
+  }
+
+  const dotSprite = makeDotSprite();
+  const flakeSprite = makeFlakeSprite();
+
   function resize() {
     const rect = canvas.getBoundingClientRect();
     width = Math.max(1, Math.round(rect.width));
@@ -2072,16 +2116,25 @@ function setupHeroSnow() {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = width <= 640 ? 16 : 32;
-    flakes = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: 0.8 + Math.random() * 1.4,
-      speed: 12 + Math.random() * 22,
-      drift: (Math.random() - 0.5) * 10,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.06 + Math.random() * 0.08,
-    }));
+
+    const count = width <= 640 ? 32 : 72;
+    flakes = Array.from({ length: count }, () => {
+      const crystal = Math.random() < 0.27;
+      const size = crystal ? 2.3 + Math.random() * 1.7 : 1.3 + Math.random() * 1.9;
+      return {
+        crystal,
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.5,
+        speed: crystal ? 12 + Math.random() * 22 : 16 + Math.random() * 38,
+        drift: (Math.random() - 0.5) * 16,
+        phase: Math.random() * Math.PI * 2,
+        sway: 0.35 + Math.random() * 0.45,
+        alpha: crystal ? 0.46 + Math.random() * 0.28 : 0.28 + Math.random() * 0.34,
+      };
+    });
   }
 
   function draw(timestamp) {
@@ -2095,19 +2148,31 @@ function setupHeroSnow() {
     ctx.clearRect(0, 0, width, height);
     for (const flake of flakes) {
       flake.y += flake.speed * delta;
-      flake.phase += delta * 0.55;
-      flake.x += (Math.sin(flake.phase) * flake.drift + flake.drift * 0.3) * delta;
-      if (flake.y - flake.r > height) {
-        flake.y = -flake.r;
+      flake.phase += delta * flake.sway;
+      flake.angle += flake.spin * delta;
+      flake.x += (Math.sin(flake.phase) * flake.drift + flake.drift * 0.25) * delta;
+      if (flake.y - flake.size * 2 > height) {
+        flake.y = -flake.size * 2;
         flake.x = Math.random() * width;
       }
-      if (flake.x < -4) flake.x = width + 4;
-      if (flake.x > width + 4) flake.x = -4;
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(255, 255, 255, ${flake.alpha})`;
-      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (flake.x < -flake.size * 2) flake.x = width + flake.size * 2;
+      if (flake.x > width + flake.size * 2) flake.x = -flake.size * 2;
+
+      ctx.globalAlpha = flake.alpha;
+
+      if (flake.crystal) {
+        const drawSize = flake.size * 3.8;
+        ctx.save();
+        ctx.translate(flake.x, flake.y);
+        ctx.rotate(flake.angle);
+        ctx.drawImage(flakeSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        ctx.restore();
+      } else {
+        const drawSize = flake.size * 4.2;
+        ctx.drawImage(dotSprite, flake.x - drawSize / 2, flake.y - drawSize / 2, drawSize, drawSize);
+      }
     }
+    ctx.globalAlpha = 1;
     frame = requestAnimationFrame(draw);
   }
 
