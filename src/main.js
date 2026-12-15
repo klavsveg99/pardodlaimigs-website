@@ -357,7 +357,7 @@ const assetUrl = (path) => {
 // Files under /new/ are edge-cached for months (`cache-control: max-age=16070400`),
 // so replacing an image file does not reach users until its URL changes.
 // Bump the version whenever the logo file itself is replaced.
-const BRAND_LOGO = `${assetUrl('/images/brand/logo-christmas.svg')}?v=1`;
+const BRAND_LOGO = `${assetUrl('/images/brand/logo-christmas.svg')}?v=2`;
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 /**
