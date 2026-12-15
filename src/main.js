@@ -357,7 +357,7 @@ const assetUrl = (path) => {
 // Files under /new/ are edge-cached for months (`cache-control: max-age=16070400`),
 // so replacing an image file does not reach users until its URL changes.
 // Bump the version whenever the logo file itself is replaced.
-const BRAND_LOGO = `${assetUrl('/images/brand/logo.svg')}?v=2`;
+const BRAND_LOGO = `${assetUrl('/images/brand/logo-christmas.svg')}?v=1`;
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 /**
@@ -887,6 +887,7 @@ function mapHint() {
 function homeView() {
   const heroSlides = state.properties.filter((property) => property.hero_image);
   return `      <section class="hero-section">
+        <canvas class="hero-snow" id="hero-snow" aria-hidden="true"></canvas>
         <div class="container hero-layout">
           <div class="hero-copy">
             <p class="eyebrow" data-i18n="eyebrow"></p>
@@ -1047,6 +1048,7 @@ function viewMarkup() {
 }
 
 function renderShell() {
+  stopHeroSnow();
   const route = currentRoute();
   // The shell is always rebuilt with the menu closed, so a lock left over from
   // an open drawer (for example when the language changed inside it) must go.
@@ -1234,6 +1236,7 @@ ${viewMarkup()}
     renderReview();
     renderLegalList();
     setupHero();
+    setupHeroSnow();
   }
   if (route.name === 'property') {
     const property = propertyBySlug(route.slug);
@@ -2033,6 +2036,95 @@ function startHeroTimer() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   state.heroTimer = setInterval(() => goHero(1), HERO_DELAY);
   restartHeroProgress();
+}
+
+let heroSnowCleanup = null;
+
+function stopHeroSnow() {
+  if (heroSnowCleanup) {
+    heroSnowCleanup();
+    heroSnowCleanup = null;
+  }
+}
+
+/** Very faint falling snow, only behind the homepage hero. */
+function setupHeroSnow() {
+  stopHeroSnow();
+  const canvas = document.querySelector('#hero-snow');
+  if (!canvas) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let flakes = [];
+  let frame = null;
+  let visible = true;
+  let last = 0;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = width <= 640 ? 16 : 32;
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: 0.8 + Math.random() * 1.4,
+      speed: 12 + Math.random() * 22,
+      drift: (Math.random() - 0.5) * 10,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.06 + Math.random() * 0.08,
+    }));
+  }
+
+  function draw(timestamp) {
+    if (!visible || document.hidden) {
+      last = timestamp;
+      frame = requestAnimationFrame(draw);
+      return;
+    }
+    const delta = Math.min(0.05, (timestamp - last) / 1000 || 0);
+    last = timestamp;
+    ctx.clearRect(0, 0, width, height);
+    for (const flake of flakes) {
+      flake.y += flake.speed * delta;
+      flake.phase += delta * 0.55;
+      flake.x += (Math.sin(flake.phase) * flake.drift + flake.drift * 0.3) * delta;
+      if (flake.y - flake.r > height) {
+        flake.y = -flake.r;
+        flake.x = Math.random() * width;
+      }
+      if (flake.x < -4) flake.x = width + 4;
+      if (flake.x > width + 4) flake.x = -4;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255, 255, 255, ${flake.alpha})`;
+      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    frame = requestAnimationFrame(draw);
+  }
+
+  resize();
+  const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(resize) : null;
+  resizeObserver?.observe(canvas);
+  const visibilityObserver = 'IntersectionObserver' in window
+    ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { threshold: 0 })
+    : null;
+  visibilityObserver?.observe(canvas);
+  frame = requestAnimationFrame(draw);
+
+  heroSnowCleanup = () => {
+    if (frame) cancelAnimationFrame(frame);
+    resizeObserver?.disconnect();
+    visibilityObserver?.disconnect();
+  };
 }
 
 function setupHero() {
