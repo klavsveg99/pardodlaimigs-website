@@ -357,7 +357,7 @@ const assetUrl = (path) => {
 // Files under /new/ are edge-cached for months (`cache-control: max-age=16070400`),
 // so replacing an image file does not reach users until its URL changes.
 // Bump the version whenever the logo file itself is replaced.
-const BRAND_LOGO = `${assetUrl('/images/brand/logo-christmas.svg')}?v=2`;
+const BRAND_LOGO = `${assetUrl('/images/brand/logo.svg')}?v=2`;
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 /**
@@ -2047,7 +2047,7 @@ function stopHeroSnow() {
   }
 }
 
-/** Soft falling snow with drifting dots and delicate snowflakes, only behind the homepage hero. */
+/** Snowflake-only falling snow, behind the homepage hero. */
 function setupHeroSnow() {
   stopHeroSnow();
   const canvas = document.querySelector('#hero-snow');
@@ -2063,22 +2063,6 @@ function setupHeroSnow() {
   let frame = null;
   let visible = true;
   let last = 0;
-
-  function makeDotSprite() {
-    const dot = document.createElement('canvas');
-    dot.width = 64;
-    dot.height = 64;
-    const c = dot.getContext('2d');
-    const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    gradient.addColorStop(0.22, 'rgba(255, 255, 255, 0.95)');
-    gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.4)');
-    gradient.addColorStop(0.78, 'rgba(255, 255, 255, 0.1)');
-    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    c.fillStyle = gradient;
-    c.fillRect(0, 0, 64, 64);
-    return dot;
-  }
 
   function makeFlakeSprite() {
     const flake = document.createElement('canvas');
@@ -2105,7 +2089,6 @@ function setupHeroSnow() {
     return flake;
   }
 
-  const dotSprite = makeDotSprite();
   const flakeSprite = makeFlakeSprite();
 
   function resize() {
@@ -2117,24 +2100,19 @@ function setupHeroSnow() {
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const count = width <= 640 ? 32 : 72;
-    flakes = Array.from({ length: count }, () => {
-      const crystal = Math.random() < 0.27;
-      const size = crystal ? 2.3 + Math.random() * 1.7 : 1.3 + Math.random() * 1.9;
-      return {
-        crystal,
-        x: Math.random() * width,
-        y: Math.random() * height,
-        size,
-        angle: Math.random() * Math.PI * 2,
-        spin: (Math.random() - 0.5) * 0.5,
-        speed: crystal ? 12 + Math.random() * 22 : 16 + Math.random() * 38,
-        drift: (Math.random() - 0.5) * 16,
-        phase: Math.random() * Math.PI * 2,
-        sway: 0.35 + Math.random() * 0.45,
-        alpha: crystal ? 0.46 + Math.random() * 0.28 : 0.28 + Math.random() * 0.34,
-      };
-    });
+    const count = width <= 640 ? 24 : 54;
+    flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      size: 2.2 + Math.random() * 1.8,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.45,
+      speed: 12 + Math.random() * 24,
+      drift: (Math.random() - 0.5) * 16,
+      phase: Math.random() * Math.PI * 2,
+      sway: 0.35 + Math.random() * 0.45,
+      alpha: 0.42 + Math.random() * 0.3,
+    }));
   }
 
   function draw(timestamp) {
@@ -2158,19 +2136,13 @@ function setupHeroSnow() {
       if (flake.x < -flake.size * 2) flake.x = width + flake.size * 2;
       if (flake.x > width + flake.size * 2) flake.x = -flake.size * 2;
 
+      const drawSize = flake.size * 3.8;
       ctx.globalAlpha = flake.alpha;
-
-      if (flake.crystal) {
-        const drawSize = flake.size * 3.8;
-        ctx.save();
-        ctx.translate(flake.x, flake.y);
-        ctx.rotate(flake.angle);
-        ctx.drawImage(flakeSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
-        ctx.restore();
-      } else {
-        const drawSize = flake.size * 4.2;
-        ctx.drawImage(dotSprite, flake.x - drawSize / 2, flake.y - drawSize / 2, drawSize, drawSize);
-      }
+      ctx.save();
+      ctx.translate(flake.x, flake.y);
+      ctx.rotate(flake.angle);
+      ctx.drawImage(flakeSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
     frame = requestAnimationFrame(draw);
